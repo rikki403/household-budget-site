@@ -1,133 +1,141 @@
-// Routing, shared state and control wiring for Hearth & Ledger.
-// State lives in memory only: edits (new transactions, budget limits,
-// goal contributions, paid bills) update every page until reload.
+// Hearth & Ledger — routing and wiring. The state is a private copy of the
+// seed data; every control mutates it and re-renders, so the dashboard, the
+// chart and the budget bars always agree. No network, no storage, no cookies.
 
-import { BILLS, CATEGORIES, GOALS, TRANSACTIONS } from './data.js';
-import { billsView, budgetsView, dashboardView, goalsView, transactionsView } from './views.js';
+const state = JSON.parse(JSON.stringify({
+  categories: CATEGORIES,
+  transactions: TRANSACTIONS,
+  goals: GOALS,
+  bills: BILLS,
+}));
 
-const view = document.getElementById('view');
+const ui = { route: 'dashboard', txFilter: 'all', txQuery: '' };
 
-// Deep-copy the seed rows so edits never mutate the imported data.
-const state = {
-  transactions: TRANSACTIONS.map((t) => ({ ...t })),
-  budgets: Object.fromEntries(CATEGORIES.map((c) => [c.id, c.budget])),
-  goals: GOALS.map((g) => ({ ...g })),
-  bills: BILLS.map((b) => ({ ...b })),
-  nextTxId: Math.max(...TRANSACTIONS.map((t) => t.id)) + 1,
-  txFilter: { category: 'all', query: '' },
+const ROUTES = {
+  '': 'dashboard',
+  '/': 'dashboard',
+  '/transactions': 'transactions',
+  '/budgets': 'budgets',
+  '/goals': 'goals',
+  '/bills': 'bills',
 };
 
-const ROUTE_TITLES = {
-  dashboard: 'Hearth & Ledger — Household Budget',
-  transactions: 'Transactions — Hearth & Ledger',
-  budgets: 'Budgets — Hearth & Ledger',
-  goals: 'Savings Goals — Hearth & Ledger',
-  bills: 'Bills — Hearth & Ledger',
+const TITLES = {
+  dashboard: 'Dashboard',
+  transactions: 'Transactions',
+  budgets: 'Budgets',
+  goals: 'Goals',
+  bills: 'Bills',
 };
+
+function sortTransactions() {
+  state.transactions.sort(function (a, b) {
+    if (a.date !== b.date) return a.date < b.date ? 1 : -1;
+    return b.id - a.id;
+  });
+}
 
 function currentRoute() {
-  const hash = location.hash.replace(/^#\/?/, '');
-  return ['transactions', 'budgets', 'goals', 'bills'].includes(hash) ? hash : 'dashboard';
+  const hash = window.location.hash.replace(/^#/, '');
+  return ROUTES[hash] || 'dashboard';
 }
 
 function render() {
-  const route = currentRoute();
-  document.title = ROUTE_TITLES[route] || ROUTE_TITLES.dashboard;
-  document.querySelectorAll('.mainnav a').forEach((a) => {
-    const active = a.dataset.route === route;
-    a.classList.toggle('active', active);
-    if (active) a.setAttribute('aria-current', 'page');
-    else a.removeAttribute('aria-current');
+  ui.route = currentRoute();
+  const app = document.getElementById('app');
+  if (ui.route === 'transactions') app.innerHTML = renderTransactions(state, ui);
+  else if (ui.route === 'budgets') app.innerHTML = renderBudgets(state);
+  else if (ui.route === 'goals') app.innerHTML = renderGoals(state);
+  else if (ui.route === 'bills') app.innerHTML = renderBills(state);
+  else app.innerHTML = renderDashboard(state);
+  const links = document.querySelectorAll('.nav a');
+  for (const link of links) {
+    link.classList.toggle('active', link.getAttribute('data-route') === ui.route);
+  }
+  document.title = 'Hearth & Ledger \u2014 ' + TITLES[ui.route];
+}
+
+// Filter/search refresh only the list, the summary and the count, so the
+// search box never loses focus while the user is typing in it.
+function refreshTxList() {
+  const list = document.getElementById('tx-list');
+  const summary = document.getElementById('tx-summary');
+  const count = document.getElementById('tx-count');
+  if (list) list.innerHTML = txListHTML(state, ui.txFilter, ui.txQuery);
+  if (summary) summary.innerHTML = txSummaryHTML(state, ui.txFilter, ui.txQuery);
+  if (count) count.textContent = filteredTransactions(state, ui.txFilter, ui.txQuery).length + ' shown of ' + state.transactions.length;
+}
+
+function addTransaction(form) {
+  const date = form.date.value;
+  const name = form.name.value.trim();
+  const category = form.category.value;
+  const type = form.type.value;
+  const amount = Number(form.amount.value);
+  const note = form.note.value.trim();
+  if (!date || !name || !isFinite(amount) || amount <= 0) return;
+  const id = state.transactions.reduce(function (m, t) { return Math.max(m, t.id); }, 0) + 1;
+  state.transactions.push({
+    id: id,
+    date: date,
+    name: name,
+    note: note || 'Added by hand',
+    category: type === 'income' ? 'income' : category,
+    amount: type === 'income' ? amount : -amount,
   });
-  if (route === 'transactions') view.innerHTML = transactionsView(state, state.txFilter);
-  else if (route === 'budgets') view.innerHTML = budgetsView(state);
-  else if (route === 'goals') view.innerHTML = goalsView(state);
-  else if (route === 'bills') view.innerHTML = billsView(state);
-  else view.innerHTML = dashboardView(state);
-  wireControls(route);
-  window.scrollTo(0, 0);
+  sortTransactions();
+  ui.txFilter = 'all';
+  ui.txQuery = '';
+  render();
 }
 
-function wireControls(route) {
-  if (route === 'transactions') {
-    const filter = document.getElementById('tx-filter');
-    const search = document.getElementById('tx-search');
-    filter.addEventListener('change', () => {
-      state.txFilter.category = filter.value;
-      render();
-    });
-    search.addEventListener('input', () => {
-      state.txFilter.query = search.value;
-      // Re-render the list without losing the caret: only the list + totals.
-      const fresh = document.createElement('div');
-      fresh.innerHTML = transactionsView(state, state.txFilter);
-      const oldList = view.querySelector('.tx-list');
-      const newList = fresh.querySelector('.tx-list');
-      if (oldList && newList) oldList.replaceWith(newList);
-      const oldCount = view.querySelector('.count');
-      const newCount = fresh.querySelector('.count');
-      if (oldCount && newCount) oldCount.replaceWith(newCount);
-      const oldTotals = view.querySelector('.totals-line');
-      const newTotals = fresh.querySelector('.totals-line');
-      if (oldTotals && newTotals) oldTotals.replaceWith(newTotals);
-    });
-    const form = document.getElementById('tx-add');
-    form.addEventListener('submit', (event) => {
+function init() {
+  sortTransactions();
+  render();
+  window.addEventListener('hashchange', render);
+  const app = document.getElementById('app');
+  app.addEventListener('click', function (event) {
+    const btn = event.target.closest('[data-action]');
+    if (!btn) return;
+    const action = btn.getAttribute('data-action');
+    if (action === 'save-limit') {
+      const card = btn.closest('.budget-card');
+      const input = card ? card.querySelector('.limit-input') : null;
+      const value = input ? Number(input.value) : NaN;
+      if (!isFinite(value) || value < 0) return;
+      const cat = state.categories.find(function (c) { return c.key === btn.getAttribute('data-key'); });
+      if (cat) { cat.limit = value; render(); }
+    } else if (action === 'add-goal') {
+      const card = btn.closest('.goal-card');
+      const input = card ? card.querySelector('.goal-input') : null;
+      const value = input ? Number(input.value) : NaN;
+      if (!isFinite(value) || value <= 0) return;
+      const goal = state.goals.find(function (g) { return g.id === btn.getAttribute('data-id'); });
+      if (goal) { goal.saved += value; render(); }
+    } else if (action === 'mark-paid') {
+      const bill = state.bills.find(function (b) { return b.id === btn.getAttribute('data-id'); });
+      if (bill) { bill.paid = true; render(); }
+    }
+  });
+  app.addEventListener('submit', function (event) {
+    if (event.target.id === 'add-tx-form') {
       event.preventDefault();
-      const data = new FormData(form);
-      const amount = Number(data.get('amount'));
-      if (!Number.isFinite(amount) || amount <= 0) return;
-      state.transactions.push({
-        id: state.nextTxId++,
-        date: String(data.get('date') || '2026-11-27'),
-        payee: String(data.get('payee') || '').trim() || 'Untitled',
-        category: String(data.get('category') || 'groceries'),
-        type: String(data.get('type') || 'expense'),
-        amount: Math.round(amount * 100) / 100,
-        note: String(data.get('note') || '').trim(),
-      });
-      document.getElementById('tx-status').textContent = 'Added — totals on every page are updated.';
-      form.reset();
-      form.querySelector('input[name="date"]').value = '2026-11-27';
-      render();
-    });
-  }
-
-  if (route === 'budgets') {
-    view.querySelectorAll('.budget-edit').forEach((form) => {
-      form.addEventListener('submit', (event) => {
-        event.preventDefault();
-        const limit = Number(new FormData(form).get('limit'));
-        if (!Number.isFinite(limit) || limit < 0) return;
-        state.budgets[form.dataset.category] = Math.round(limit);
-        render();
-      });
-    });
-  }
-
-  if (route === 'goals') {
-    view.querySelectorAll('.goal-add').forEach((form) => {
-      form.addEventListener('submit', (event) => {
-        event.preventDefault();
-        const amount = Number(new FormData(form).get('amount'));
-        if (!Number.isFinite(amount) || amount <= 0) return;
-        const goal = state.goals.find((g) => g.id === form.dataset.goal);
-        if (goal) goal.saved = Math.round((goal.saved + amount) * 100) / 100;
-        render();
-      });
-    });
-  }
-
-  if (route === 'bills') {
-    view.querySelectorAll('.pay-btn').forEach((button) => {
-      button.addEventListener('click', () => {
-        const bill = state.bills.find((b) => b.id === button.dataset.bill);
-        if (bill) bill.paid = true;
-        render();
-      });
-    });
-  }
+      addTransaction(event.target);
+    }
+  });
+  app.addEventListener('input', function (event) {
+    if (event.target.id === 'tx-search') {
+      ui.txQuery = event.target.value;
+      refreshTxList();
+    }
+  });
+  app.addEventListener('change', function (event) {
+    if (event.target.id === 'tx-filter') {
+      ui.txFilter = event.target.value;
+      refreshTxList();
+    }
+  });
 }
 
-window.addEventListener('hashchange', render);
-render();
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();

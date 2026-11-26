@@ -1,34 +1,35 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hearth &amp; Ledger — Household Budget</title>
-<meta name="description" content="Hearth &amp; Ledger: one household's whole money picture — income, spending, budgets, savings goals and bills for November 2026.">
+<title>Hearth &amp; Ledger — The Alvarez household budget</title>
+<meta name="description" content="Hearth &amp; Ledger is a household budget site for the fictional Alvarez family: November 2026 income, spending, budgets, savings goals and bills, all working.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="topbar">
-  <div class="brand">
-    <span class="brand-mark" aria-hidden="true">⌂</span>
-    <div>
-      <h1>Hearth &amp; Ledger</h1>
-      <p class="tagline">The Alvarez household · November 2026</p>
-    </div>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="#/">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></span>
+      <span class="brand-text"><strong>Hearth &amp; Ledger</strong><span>The Alvarez household · November 2026</span></span>
+    </a>
+    <nav class="nav" aria-label="Sections">
+      <a href="#/" data-route="dashboard" class="active">Dashboard</a>
+      <a href="#/transactions" data-route="transactions">Transactions</a>
+      <a href="#/budgets" data-route="budgets">Budgets</a>
+      <a href="#/goals" data-route="goals">Goals</a>
+      <a href="#/bills" data-route="bills">Bills</a>
+    </nav>
   </div>
-  <nav class="mainnav" aria-label="Main navigation">
-    <a href="#/" data-route="dashboard">Dashboard</a>
-    <a href="#/transactions" data-route="transactions">Transactions</a>
-    <a href="#/budgets" data-route="budgets">Budgets</a>
-    <a href="#/goals" data-route="goals">Goals</a>
-    <a href="#/bills" data-route="bills">Bills</a>
-  </nav>
 </header>
-<main id="view" aria-live="polite"></main>
-<footer class="foot">
-  <p>Hearth &amp; Ledger is a demo household budget site. All figures belong to the fictional Alvarez household for November 2026. Money is kept in your browser only — nothing leaves this page.</p>
-  <p><a href="#/">Dashboard</a> · <a href="#/transactions">Transactions</a> · <a href="#/budgets">Budgets</a> · <a href="#/goals">Goals</a> · <a href="#/bills">Bills</a></p>
+<main id="app" class="page" aria-live="polite"></main>
+<footer class="site-footer">
+  <p>Hearth &amp; Ledger — a household budget demo. The Alvarez family, its money and its bills are all fictional, made up for November 2026.</p>
 </footer>
-<script type="module" src="main.js"></script>
+<script src="data.js"></script>
+<script src="charts.js"></script>
+<script src="views.js"></script>
+<script src="main.js"></script>
 </body>
 </html>
