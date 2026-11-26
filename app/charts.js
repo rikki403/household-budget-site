@@ -43,16 +43,17 @@ export function spendingLegend(spentByCat) {
 }
 
 // Horizontal bar comparing what each category spent against its budget.
-// The bar fills to spent/budget; over-budget bars turn red and are capped.
+// The bar fills to spent/budget for that category, so the bar and its
+// percent label always agree; over-budget bars turn red and cap at full
+// width. Each row carries a tooltip with the exact figures.
 export function budgetBars(spentByCat, budgets) {
-  const max = Math.max(...CATEGORIES.map((c) => budgets[c.id] || 0), 1);
   return CATEGORIES.map((cat) => {
     const spent = spentByCat[cat.id] || 0;
     const limit = budgets[cat.id] || 0;
     const pct = limit > 0 ? Math.round((spent / limit) * 100) : 0;
     const over = spent > limit;
-    const width = Math.min(100, Math.round((spent / max) * 100));
-    return `<div class="bar-row">
+    const width = Math.min(100, pct);
+    return `<div class="bar-row" title="${cat.label}: ${money(spent)} of ${money(limit)} (${pct}%)">
       <span class="bar-name">${cat.label}</span>
       <div class="bar-track"><div class="bar-fill${over ? ' over' : ''}" style="width:${width}%;background:${over ? '#b3372a' : cat.color}"></div></div>
       <span class="bar-value">${money(spent)} of ${money(limit)}</span>

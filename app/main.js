@@ -17,6 +17,14 @@ const state = {
   txFilter: { category: 'all', query: '' },
 };
 
+const ROUTE_TITLES = {
+  dashboard: 'Hearth & Ledger — Household Budget',
+  transactions: 'Transactions — Hearth & Ledger',
+  budgets: 'Budgets — Hearth & Ledger',
+  goals: 'Savings Goals — Hearth & Ledger',
+  bills: 'Bills — Hearth & Ledger',
+};
+
 function currentRoute() {
   const hash = location.hash.replace(/^#\/?/, '');
   return ['transactions', 'budgets', 'goals', 'bills'].includes(hash) ? hash : 'dashboard';
@@ -24,6 +32,7 @@ function currentRoute() {
 
 function render() {
   const route = currentRoute();
+  document.title = ROUTE_TITLES[route] || ROUTE_TITLES.dashboard;
   document.querySelectorAll('.mainnav a').forEach((a) => {
     const active = a.dataset.route === route;
     a.classList.toggle('active', active);

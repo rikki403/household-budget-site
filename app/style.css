@@ -69,6 +69,7 @@ main { max-width: 1080px; margin: 0 auto; padding: 20px; }
 .card h2 .count { font-size: 13px; color: var(--muted); font-weight: 400; }
 .page-intro { margin: 0 0 12px; color: #3c4a43; }
 .card-note { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
+.card-note a { white-space: nowrap; }
 .tip {
   background: #fdf3d7; border-left: 4px solid var(--amber);
   padding: 10px 12px; border-radius: 0 8px 8px 0; margin: 12px 0 0;
